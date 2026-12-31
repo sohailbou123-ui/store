@@ -23,10 +23,11 @@ const NIGHT = new THREE.Color(css("--night"));
 const GLOW_A = new THREE.Color(css("--glow-a"));
 const GLOW_B = new THREE.Color(css("--glow-b"));
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-let ratio = Math.min(Math.max(devicePixelRatio, light ? 1 : 1.5), light ? 1.75 : 2);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: light, powerPreference: "high-performance" });
+let ratio = Math.min(Math.max(devicePixelRatio, light ? 1 : 1.5), light ? 1.5 : 2);
 renderer.setPixelRatio(ratio);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = page === "pc";
+renderer.shadowMap.autoUpdate = false;             // تنحسب الظلال فقط لما تتحرك القطع
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;   // يحافظ على تشبع ألوان النيون
 renderer.toneMappingExposure = 0.95; // شدة الإضاءة العامة
@@ -41,7 +42,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 /* ---------- الأرضية العاكسة ---------- */
 const FLOOR = 0.27;
 const mirror = new Reflector(new THREE.PlaneGeometry(240, 240), {
-  textureWidth: light ? 768 : 2048, textureHeight: light ? 768 : 2048, color: 0x9a9a9a, multisample: 4
+  textureWidth: light ? 512 : 2048, textureHeight: light ? 512 : 2048, color: 0x9a9a9a, multisample: light ? 0 : 4
 });
 mirror.rotation.x = -Math.PI / 2;
 mirror.position.y = FLOOR;
@@ -212,6 +213,9 @@ loadModel(FILE).then(({ scene: root }) => {
       if (m.normalMap) m.normalScale.multiplyScalar(0.3);      // حبيبات أنعم
       if (m.name === "Anodized_aluminum") m.roughness = 0.3;
       if (m.name === "Glass") Object.assign(m, { transmission: 0, transparent: true, opacity: 0.1, depthWrite: false });
+      // الشفافية الحقيقية (transmission) تعيد رسم المشهد كامل مرتين كل إطار، فنستبدلها بشفافية عادية
+      if (m.name === "Camera_Lens") Object.assign(m, { transmission: 0, transparent: true, opacity: 0.35, depthWrite: false });
+      if (m.name === "Tinted_glass") m.transmission = 0;
       if (m.name === "Frosted_glass") m.roughness = 0.24;
       if (m.name === "OLED") {
         o.geometry.computeBoundingBox();
@@ -291,17 +295,21 @@ const SHOTS = texts.map(el => {
 // اتجاه ومسافة خروج كل قطعة (بإحداثيات المجسم)
 const PULL = { gpu: [0, 0, 2.1], cooler: [0, 0, 1.9], ram: [0, 0, 1.55], psu: [0, 0, 2.0], fans: [1.35, 0, 0] };
 
-let W = 1, H = 1;
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.6, 0.95));
-composer.addPass(new OutputPass());
+let W = 1, H = 1, fresh = true;
+// الكمبيوتر: توهج وتنعيم كامل. الجوال: رسم مباشر، أخف بكثير
+const composer = light ? null : new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+if (composer) {
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.6, 0.95));
+  composer.addPass(new OutputPass());
+}
 function resize() {
   W = stage.clientWidth;
   H = stage.clientHeight;
   renderer.setSize(W, H, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(W, H);
+  composer?.setPixelRatio(renderer.getPixelRatio());
+  composer?.setSize(W, H);
+  fresh = true;
 }
 new ResizeObserver(resize).observe(stage);
 resize();
@@ -411,15 +419,59 @@ function drawPortal(d, raw) {
   $("#arrive > div").style.transform = `translateY(${(-Math.max(raw - (DIVE - 1), 0) * H).toFixed(1)}px) scale(${lerp(0.86, 1, step(d, OPEN + 0.07, OPEN + 0.47)).toFixed(4)})`;
 }
 
-let u = null, last = 0, shown = 0, slow = 0;
+/* ---------- التمرير ----------
+   كل لقطة لها مسافة، والدخول أقصر على الجوال (PACE). آخر شاشة دايم 1:1 حتى تلتصق بالمنتجات */
+const PACE = Number(hero.dataset.pace), FLIGHT = Math.max(DIVE - 1, 0) * PACE, TAIL = DIVE ? 1 : 0;
+const tourOf = () => hero.offsetHeight - H * (1 + FLIGHT + TAIL);
+function progress(y) {
+  const tour = tourOf(), v = (y - tour) / H;
+  return y < tour ? y / tour * LAST : LAST + (v < FLIGHT ? v / PACE : DIVE - 1 + v - FLIGHT);
+}
+function scrollFor(v) {
+  const d = v - LAST;
+  return d <= 0 ? tourOf() * v / LAST : tourOf() + H * (d < DIVE - 1 ? d * PACE : FLIGHT + d - (DIVE - 1));
+}
+
+/* زر الإرشاد: يقول للزبون ينزل، وإذا ضغطه يمشي العرض لوحده */
+const guide = document.getElementById("guide"), guideText = guide.querySelector("span");
+let ride = 0, goal = 0, moved = 0;
+function travel(to, ms) {
+  const a = progress(scrollY - hero.offsetTop), t0 = performance.now(), id = ++ride;
+  const soft = to <= LAST;
+  requestAnimationFrame(function go(now) {
+    if (id !== ride) return;
+    const k = clamp((now - t0) / ms, 0, 1);
+    scrollTo({ top: hero.offsetTop + scrollFor(lerp(a, to, soft ? smoothstep(k, 0, 1) : k)), behavior: "instant" });
+    if (k < 1) requestAnimationFrame(go);
+  });
+}
+for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, () => ride++, { passive: true }); // الزبون مسك التمرير: نوقف
+guide.addEventListener("click", () => {
+  const next = Math.floor(goal + 0.4) + 1;
+  if (next <= LAST) travel(next, 1300);
+  else if (DIVE) travel(LAST + DIVE - 0.45, Math.max(LAST + DIVE - 0.45 - goal, 0.5) * 1700);
+  else document.getElementById("shop").scrollIntoView();
+});
+function drawGuide(now, d) {
+  if (Math.abs(goal - drawGuide.at) > 0.004) moved = now;
+  drawGuide.at = goal;
+  const idle = now - moved > 1600;
+  // أثناء الجولة ظاهر دايم، وداخل الشاشة يظهر فقط إذا الزبون وقف
+  guide.classList.toggle("on", ready && (d < 0.12 ? true : idle && d < OPEN));
+  guide.classList.toggle("big", u < 0.5 || d > 0.12);
+  guide.classList.toggle("lit", idle || u > LAST - 0.5);
+  const text = u < 0.5 ? guide.dataset.start : u > LAST - 0.5 && d < 0.12 ? guide.dataset.enter : guide.dataset.next;
+  if (guideText.textContent !== text) guideText.textContent = text;
+}
+
+let u = null, last = 0, shown = 0, slow = 0, drawn = 0, posed = -1;
 renderer.setAnimationLoop(now => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const rect = hero.getBoundingClientRect();
   if (rect.bottom < 0) return;                       // المشهد خارج الشاشة: لا نستهلك المعالج
-  const tour = rect.height - H * (1 + DIVE), y = clamp(-rect.top, 0, rect.height - H);
-  const goal = y < tour ? y / tour * LAST : LAST + (y - tour) / H;
-  u = u === null || calm ? goal : lerp(u, goal, 1 - Math.exp(-dt * 3.4));
+  goal = progress(clamp(-rect.top, 0, rect.height - H));
+  u = u === null || calm ? goal : lerp(u, goal, 1 - Math.exp(-dt * (light ? 6.5 : 3.4)));
   const p = Math.min(u, LAST), d = Math.max(u - LAST, 0);
 
   texts.forEach((el, i) => {
@@ -437,15 +489,16 @@ renderer.setAnimationLoop(now => {
   }
   skip.hidden = near === (BILL < 0 ? LAST : BILL) || d > 0.3;
   if (portal) drawPortal(d, goal - LAST);
+  drawGuide(now, d);
   const covered = portal && d > (!PC && W <= 560 ? 2.2 : DIVE - 1);  // المتجر، أو شاشة الهاتف على الجوال، مغطية المشهد
   if (!ready || covered) return;
 
   // إذا الجهاز ضعيف ننزل الدقة تدريجياً بدل ما تتقطع الحركة
   // (dt = 0.1 يعني التبويب كان بالخلفية، مو ضعف في الجهاز)
   if (dt < 0.1) slow = dt > 0.03 ? slow + 1 : Math.max(slow - 0.5, 0);
-  if (slow > 45 && ratio > 1) {
+  if (slow > (light ? 20 : 45) && ratio > (light ? 0.75 : 1)) {
     slow = 0;
-    ratio = Math.max(ratio - 0.25, 1);
+    ratio = Math.max(ratio - 0.25, light ? 0.75 : 1);
     renderer.setPixelRatio(ratio);
     resize();
   }
@@ -518,5 +571,18 @@ renderer.setAnimationLoop(now => {
     point.project(camera);
     dot.style.transform = `translate(${((point.x + 1) / 2 * W).toFixed(1)}px,${((1 - point.y) / 2 * H).toFixed(1)}px)`;
   }
-  composer.render(dt);
+
+  // الظلال: نحدثها وقت حركة القطع فقط
+  const pose = Math.floor(p) + t;
+  if (Math.abs(pose - posed) > 0.002) {
+    posed = pose;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  mirror.visible = lacquer.visible = d < 1.4;          // داخل الشاشة ما تبان الأرضية
+  // الجوال: 60 إطار كحد أقصى، و30 إذا المشهد واقف، حتى لا يسخن الجهاز
+  if (light && !fresh && now - drawn < (intro === 1 && Math.abs(goal - u) < 0.003 ? 30 : 14)) return;
+  drawn = now;
+  fresh = false;
+  if (composer) composer.render(dt);
+  else renderer.render(scene, camera);
 });

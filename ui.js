@@ -50,8 +50,7 @@ if (page === "pc") {
   const cheapest = Math.min(...window.PRODUCTS.filter(p => p.kind === screen.kind).map(p => p.price));
   chapter("monitor", 0, make("h2", { textContent: screen.name }), make("p", { textContent: screen.text }),
     make("strong", { className: "cost from" }, make("small", { textContent: "تبدأ من" }), money(cheapest)),
-    make("a", { className: "btn", href: "#shop", textContent: "شوف الشاشات", onclick: () => { search.value = screen.kind; limit = FIRST; show(); } }),
-    calm ? "" : make("p", { className: "enter", textContent: screen.enter }));
+    make("a", { className: "btn", href: "#shop", textContent: "شوف الشاشات", onclick: () => { search.value = screen.kind; limit = FIRST; show(); } }));
   if (!calm) {
     const box = make("div", { id: "portal", ariaHidden: "true" },
       make("div", { className: "win" },
@@ -88,8 +87,7 @@ if (page === "pc") {
     buy.href = order(`أريد طلب: ${name}، ${pick.size[0]}، لون ${pick.color.name}`);
     dispatchEvent(new CustomEvent("phonecolor", { detail: pick.color.hex }));
   }
-  chapter("phoneEnd", 0, make("h2", { textContent: name }), make("div", { className: "row" }, swatches, label), sizes, cost, buy,
-    calm ? "" : make("p", { className: "enter", textContent: S.phone.social.enter }));
+  chapter("phoneEnd", 0, make("h2", { textContent: name }), make("div", { className: "row" }, swatches, label), sizes, cost, buy);
   if (!calm) {
     const { app, handle, post, bio, visit } = S.phone.social;
     const list = window.PRODUCTS.filter(p => p.section === page), brands = [...new Set(list.map(p => p.kind))];
@@ -117,8 +115,8 @@ if (page === "pc") {
       ["موسيقى", "linear-gradient(#ff6b81,#ef2347)", `<path d="M9 5.800v10.100a3 2.600 0 1 0 1.800 2.400V9.300l7.200-1.500v6a3 2.600 0 1 0 1.800 2.400V3.500Z"/>`]];
     const tile = ([name, color, art]) => { const el = div("app", make("b", {}, draw(art)), make("span", { textContent: name })); if (color) el.firstChild.style.background = color; else { el.id = "launch"; el.firstChild.append(make("em", { textContent: "1" })); } return el; };
     // خلفية الهاتف: طيات حرير بنفس روح شاشة المجسم
-    const fold = (y, c1, c2, i) => `<linearGradient id="silk${i}" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="#14040f"/></linearGradient><path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}V900H-20Z" fill="url(#silk${i})" filter="url(#drop)"/><path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}" fill="none" stroke="#ffd9e6" stroke-opacity=".5" stroke-width="1.500"/>`;
-    const wallpaper = make("template", { innerHTML: `<svg class="paper" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dy="-14" stdDeviation="16" flood-color="#12030d" flood-opacity=".75"/></filter><rect width="400" height="800" fill="#2a0a1e"/>${[[165, "#f0a0b4", "#8a2f52"], [300, "#d9688c", "#6b1d45"], [440, "#ee9ab6", "#7d2a5c"], [585, "#b45a9c", "#4c1a50"], [720, "#8f63c4", "#2b1450"]].map((f, i) => fold(...f, i)).join("")}</svg>` }).content.firstChild;
+    const fold = (y, c1, c2, i) => `<linearGradient id="silk${i}" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="#14040f"/></linearGradient>${Array.from({ length: 14 }, (_, k) => 66 - k * 4.5).map(w => `<path d="M-20 ${y - 6}C70 ${y - 136} 130 ${y - 66} 190 ${y + 14}S330 ${y + 104} 420 ${y - 56}" fill="none" stroke="#12030d" stroke-opacity=".055" stroke-width="${w}"/>`).join("")}<path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}V900H-20Z" fill="url(#silk${i})"/><path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}" fill="none" stroke="#ffd9e6" stroke-opacity=".5" stroke-width="1.500"/>`;
+    const wallpaper = make("template", { innerHTML: `<svg class="paper" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="800" fill="#2a0a1e"/>${[[165, "#f0a0b4", "#8a2f52"], [300, "#d9688c", "#6b1d45"], [440, "#ee9ab6", "#7d2a5c"], [585, "#b45a9c", "#4c1a50"], [720, "#8f63c4", "#2b1450"]].map((f, i) => fold(...f, i)).join("")}</svg>` }).content.firstChild;
     const tabs = () => div("tabs", ...["M4 11 12 4l8 7v9h-5v-6H9v6H4Z", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4.500 4.500", "M5 4h14v16H5ZM12 8.500v7M8.500 12h7", "M4 6h16v12H4Zm6 3 5 3-5 3Z"].map(icon), make("i", { className: "me", textContent: S.name[0] }));
     const avatar = () => make("i", { className: "avatar", textContent: S.name[0] });
     const stat = (n, t) => div("stat", make("b", { textContent: n }), make("span", { textContent: t }));
@@ -151,7 +149,15 @@ if (page === "pc") {
   update();
 }
 document.getElementById("hero").dataset.dive = DIVE;
-document.getElementById("hero").style.height = `calc(${document.querySelectorAll(".chapter").length * 120}vh + ${DIVE * 100}svh)`;
+// طول التمرير: على الجوال أقصر بكثير لأن السحب بالإصبع يقطع مسافة أقل
+const touch = matchMedia("(pointer: coarse), (max-width: 700px)").matches;
+const PACE = touch ? 0.55 : 1, STRIDE = touch ? 62 : 120;
+document.getElementById("hero").dataset.pace = PACE;
+document.getElementById("hero").style.height = `calc(${document.querySelectorAll(".chapter").length * STRIDE}vh + ${DIVE ? ((DIVE - 1) * PACE + 1) * 100 : 0}svh)`;
+const hints = S.guide[page];
+const guide = make("button", { id: "guide", type: "button" }, make("span", { textContent: hints.start }), make("i"));
+Object.assign(guide.dataset, { start: hints.start, next: S.guide.next, enter: hints.enter });
+stage.append(guide);
 if (DIVE) document.getElementById("shop").style.marginTop = "-100svh"; // المنتجات تطلع فوق آخر لقطة كأنها نفس الصفحة
 
 /* ---------- المنتجات ---------- */

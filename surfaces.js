@@ -4,6 +4,7 @@ import * as THREE from "three";
 const VERT = `varying vec2 vUv; varying vec3 vPos;
 void main(){ vUv = uv; vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const NOISE = `float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
+const OUT = "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n";
 const shader = (uniforms, fragmentShader, extra) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, ...extra });
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
@@ -19,7 +20,7 @@ export function wall(a, b, floor, night) {
       vec3 c = a * l * (rise + line) + b * r * (rise + line);
       c += (a + b) * 0.10 * exp(-pow(x / 16.0, 2.0)) * line;
       c += (hash(gl_FragCoord.xy) - 0.5) * 0.004;            // يمنع خطوط التدرج في الألوان الغامقة
-      gl_FragColor = vec4(night + max(c, 0.0), 1.0);
+      gl_FragColor = vec4(night + max(c, 0.0), 1.0); ${OUT}
     }`));
   m.position.set(-0.9, floor + 35, -26);
   return m;
@@ -43,7 +44,7 @@ export function neon(a, b, R) {
       float d = abs(length(vPos.xy) - R);
       float k = 0.85 * exp(-d * 7.0) + 0.16 * exp(-d * 1.7);
       k *= smoothstep(3.1, 1.6, d);
-      gl_FragColor = vec4(mix(a, b, smoothstep(-R, R, vPos.x)) * k, 1.0);
+      gl_FragColor = vec4(mix(a, b, smoothstep(-R, R, vPos.x)) * k, 1.0); ${OUT}
     }`, { ...glowing, side: THREE.DoubleSide }));
   halo.position.z = -0.08;
   g.add(new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), halo);
@@ -57,7 +58,7 @@ export function underglow(w, d) {
     void main(){
       vec3 c = 0.5 + 0.5 * cos(6.2832 * (vUv.y * 0.85 + vec3(0.02, 0.36, 0.68)));
       vec2 e = smoothstep(vec2(0.0), vec2(0.34, 0.10), vUv) * smoothstep(vec2(0.0), vec2(0.34, 0.10), 1.0 - vUv);
-      gl_FragColor = vec4(c * e.x * e.y * 0.2, 1.0);
+      gl_FragColor = vec4(c * e.x * e.y * 0.2, 1.0); ${OUT}
     }`, glowing));
   m.rotation.x = -Math.PI / 2;
   return m;
@@ -163,7 +164,7 @@ export const monitorScreen = (a, b) => shader({ a: { value: a }, b: { value: b }
       tube += mix(a, b, 0.5 + 0.5 * sin(an * 6.2832 + run)) * smoothstep(0.93, 1.0, ring) * 0.55;
       col = mix(col, tube, warp);
     }
-    gl_FragColor = vec4(col * power, 1.0);
+    gl_FragColor = vec4(col * power, 1.0); ${OUT}
   }`);
 
 /* شاشة الهاتف: طيات حريرية بلون الجهاز المختار */
@@ -186,7 +187,7 @@ export const phoneScreen = (min, size) => shader({ tint: { value: new THREE.Colo
     }
     col *= power;
     col += (hash(gl_FragCoord.xy) - 0.5) * 0.004;
-    gl_FragColor = vec4(max(col, 0.0), 1.0);
+    gl_FragColor = vec4(max(col, 0.0), 1.0); ${OUT}
   }`, { side: THREE.DoubleSide });
 
 /* انعكاسات الاستوديو: ألواح ضوء تعطي المعدن والزجاج حواف واضحة */
