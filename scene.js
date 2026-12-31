@@ -152,7 +152,6 @@ scene.add(model);
 const poster = document.getElementById("poster");
 let intro = poster ? 1 : 0, ready = false, parts = {}, unit = 1, chip;
 const centers = {};
-const FILE = page === "phones" ? "models/phone-lite.bin" : "models/pc-lite.bin";
 
 function makeChip() {
   const cv = document.createElement("canvas");
@@ -196,10 +195,10 @@ function paintPhone() {
 addEventListener("phonecolor", e => { tint = e.detail; paintPhone(); });
 
 // المجسم مضغوط gzip (shrink_models.mjs يولّده) ونفكه هنا
-async function loadModel(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const total = +res.headers.get("content-length") || 2.5e6;
+async function loadModel() {
+  const res = await window.modelFile;                // يبدأ تحميله من صفحة HTML
+  if (!res.ok) throw new Error(`${res.url}: ${res.status}`);
+  const total = +res.headers.get("content-length") || 1.2e6;
   let got = 0;
   const count = new TransformStream({ transform(chunk, c) {
     got += chunk.length;
@@ -209,7 +208,7 @@ async function loadModel(url) {
   const glb = await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glb, "");
 }
-loadModel(FILE).then(({ scene: root }) => {
+loadModel().then(({ scene: root }) => {
   if (page === "phones") {
     const r = split(root, phonePart), b = new THREE.Box3().setFromObject(r.whole);
     unit = 4.3 / (b.max.y - b.min.y);
