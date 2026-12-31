@@ -7,7 +7,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preload" as="fetch" href="models/phone-lite.bin" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
 </head>
 <body data-page="phones">
 <header>
@@ -17,11 +19,12 @@
 <main id="top">
   <div id="hero">
     <div id="stage">
+      <picture><source media="(max-aspect-ratio: 115/100)" srcset="images/hero-phone-tall.webp"><img id="poster" src="images/hero-phone-wide.webp" alt="" fetchpriority="high"></picture>
       <canvas id="scene" aria-hidden="true"></canvas>
       <div class="chapter first" data-shot="phoneHero"><h1 data-store="phonesSlogan"></h1><p data-store="phonesIntro"></p></div>
       <i id="dot" aria-hidden="true"></i>
       <a id="skip" href="#shop">تخطَّ العرض إلى المنتجات</a>
-      <div id="loading" role="status"><span>جاري تجهيز العرض</span><i></i></div>
+      <div id="loading" role="status"><span class="sr">جاري تجهيز العرض</span><i></i></div>
     </div>
   </div>
   <section id="shop">

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -112,17 +113,24 @@ function phonePart(mesh) {
   if (/^(Frosted_glass|Tinted_glass)$/.test(n)) return "back";
   return "body";
 }
+// أرقام المجسم مضغوطة كأعداد صحيحة؛ نرجعها عشرية قبل ما نحرك الشبكة ونظل محتفظين بالفهرس (أخف على الكرت)
+function unpack(src) {
+  const g = new THREE.BufferGeometry(), n = src.attributes.position.count;
+  for (const [k, size] of [["position", 3], ["normal", 3], ["uv", 2]]) {
+    const a = src.attributes[k], out = new Float32Array(n * size);
+    if (a) for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) out[i * size + c] = a.getComponent(i, c);
+    g.setAttribute(k, new THREE.BufferAttribute(out, size));
+  }
+  g.setIndex(src.index ? Array.from(src.index.array) : Array.from({ length: n }, (_, i) => i));
+  return g;
+}
 // يدمج الشبكات حسب القطعة والخامة: مئات أوامر الرسم تصير عشرات
 function split(root, partOf) {
   root.updateMatrixWorld(true);
   const buckets = new Map(), parts = {}, whole = new THREE.Group();
   root.traverse(o => {
     if (!o.isMesh) return;
-    let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    if (g.index) g = g.toNonIndexed();
-    for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.morphAttributes = {};
+    const g = unpack(o.geometry).applyMatrix4(o.matrixWorld);
     const part = partOf(o), id = part + o.material.uuid;
     if (!buckets.has(id)) buckets.set(id, { part, mat: o.material, list: [] });
     buckets.get(id).list.push(g);
@@ -141,9 +149,10 @@ function split(root, partOf) {
 /* ---------- التحميل ---------- */
 const model = new THREE.Group();
 scene.add(model);
-let intro = 0, ready = false, parts = {}, unit = 1, chip;
+const poster = document.getElementById("poster");
+let intro = poster ? 1 : 0, ready = false, parts = {}, unit = 1, chip;
 const centers = {};
-const FILE = page === "phones" ? "models/phone.bin" : "models/pc.bin";
+const FILE = page === "phones" ? "models/phone-lite.bin" : "models/pc-lite.bin";
 
 function makeChip() {
   const cv = document.createElement("canvas");
@@ -186,7 +195,7 @@ function paintPhone() {
 }
 addEventListener("phonecolor", e => { tint = e.detail; paintPhone(); });
 
-// المجسم مضغوط gzip (shrink_models.py يولّده) ونفكه هنا
+// المجسم مضغوط gzip (shrink_models.mjs يولّده) ونفكه هنا
 async function loadModel(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -198,7 +207,7 @@ async function loadModel(url) {
     c.enqueue(chunk);
   } });
   const glb = await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  return new GLTFLoader().parseAsync(glb, "");
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glb, "");
 }
 loadModel(FILE).then(({ scene: root }) => {
   if (page === "phones") {
@@ -457,7 +466,7 @@ function drawGuide(now, d) {
   drawGuide.at = goal;
   const idle = now - moved > 1600;
   // أثناء الجولة ظاهر دايم، وداخل الشاشة يظهر فقط إذا الزبون وقف
-  guide.classList.toggle("on", ready && (d < 0.12 ? true : idle && d < OPEN));
+  guide.classList.toggle("on", (d < 0.12 ? true : idle && d < OPEN));
   guide.classList.toggle("big", u < 0.5 || d > 0.12);
   guide.classList.toggle("lit", idle || u > LAST - 0.5);
   const text = u < 0.5 ? guide.dataset.start : u > LAST - 0.5 && d < 0.12 ? guide.dataset.enter : guide.dataset.next;

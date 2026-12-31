@@ -22,7 +22,14 @@ const DIVE = calm ? 0 : page === "pc" ? 4.8 : 5.6; // طول الدخول في �
 const stage = document.getElementById("stage"), dotEl = document.getElementById("dot");
 const orderBtn = (text, msg) => make("a", { className: "btn", textContent: text, href: order(msg), target: "_blank", rel: "noopener" });
 const div = (className, ...children) => make("div", { className }, ...children);
-const pics = n => window.PRODUCTS.filter(p => p.section === page).slice(0, n).map(p => make("img", { src: p.image, alt: "" }));
+const pics = n => window.PRODUCTS.filter(p => p.section === page).slice(0, n).map(p => {
+  const img = make("img", { alt: "" });
+  img.dataset.src = p.image;             // تنتظر حتى يجهز المجسم، حتى لا تزاحمه على النت
+  return img;
+});
+const fill = () => document.querySelectorAll("img[data-src]").forEach(i => { i.src = i.dataset.src; i.removeAttribute("data-src"); });
+new MutationObserver((_, o) => { if (document.body.classList.contains("ready")) { o.disconnect(); fill(); } }).observe(document.body, { attributeFilter: ["class"] });
+addEventListener("load", () => setTimeout(fill, 12000));
 // آخر لقطة في الدخول: صفحة الترحيب اللي تكمل تحتها المنتجات
 const arrival = ({ welcome, text }) => [make("i", { id: "pointer" }),
   make("div", { id: "arrive" }, make("div", {}, make("h2", { textContent: welcome }), make("p", { textContent: text }), div("pics", ...pics(5))))];
