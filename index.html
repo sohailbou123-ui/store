@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المتجر</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-page="pc">
+<header>
+  <a class="brand" href="#top" data-store="name"></a>
+  <nav aria-label="أقسام المتجر"><a href="index.html" aria-current="page">كمبيوترات</a><a href="phones.html">هواتف</a></nav>
+</header>
+<main id="top">
+  <div id="hero">
+    <div id="stage">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="chapter first" data-shot="pcHero"><h1 data-store="pcSlogan"></h1><p data-store="pcIntro"></p></div>
+      <i id="dot" aria-hidden="true"></i>
+      <div id="hud"><span>المجموع حتى الآن</span><strong id="sum"></strong></div>
+      <a id="skip" href="#shop">تخطَّ العرض إلى المنتجات</a>
+      <div id="loading" role="status"><span>جاري تجهيز العرض</span><i></i></div>
+    </div>
+  </div>
+  <section id="shop">
+    <h2>كل قطع الكمبيوتر</h2>
+    <input id="search" type="search" placeholder="ابحث باسم المنتج أو الماركة" aria-label="بحث في المنتجات">
+    <div class="grid"></div>
+    <p id="empty" hidden>ما لقينا منتج بهذا الاسم. جرّب كلمة أقصر.</p>
+    <button id="more" type="button">اعرض المزيد</button>
+  </section>
+</main>
+<a class="next" href="phones.html"><span>تدور على هاتف؟</span><strong>ادخل قسم الهواتف</strong></a>
+<footer>
+  <strong data-store="name"></strong>
+  <p data-store="address"></p>
+  <p id="credits"></p>
+</footer>
+<script src="config.js"></script>
+<script src="products.js"></script>
+<script src="ui.js"></script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
