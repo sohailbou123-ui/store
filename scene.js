@@ -142,8 +142,7 @@ const model = new THREE.Group();
 scene.add(model);
 let intro = 0, ready = false, parts = {}, unit = 1, chip;
 const centers = {};
-const FILE = page === "phones" ? "models/phone.glb" : "models/pc.glb";
-const SIZE = page === "phones" ? 6.2e6 : 11.5e6;
+const FILE = page === "phones" ? "models/phone.bin" : "models/pc.bin";
 
 function makeChip() {
   const cv = document.createElement("canvas");
@@ -186,7 +185,21 @@ function paintPhone() {
 }
 addEventListener("phonecolor", e => { tint = e.detail; paintPhone(); });
 
-new GLTFLoader().loadAsync(FILE, e => loading.style.setProperty("--p", Math.min(e.loaded / SIZE, 1))).then(({ scene: root }) => {
+// المجسم مضغوط gzip (shrink_models.py يولّده) ونفكه هنا
+async function loadModel(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const total = +res.headers.get("content-length") || 2.5e6;
+  let got = 0;
+  const count = new TransformStream({ transform(chunk, c) {
+    got += chunk.length;
+    loading.style.setProperty("--p", Math.min(got / total, 1));
+    c.enqueue(chunk);
+  } });
+  const glb = await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return new GLTFLoader().parseAsync(glb, "");
+}
+loadModel(FILE).then(({ scene: root }) => {
   if (page === "phones") {
     const r = split(root, phonePart), b = new THREE.Box3().setFromObject(r.whole);
     unit = 4.3 / (b.max.y - b.min.y);
