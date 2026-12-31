@@ -95,29 +95,57 @@ if (page === "pc") {
     const list = window.PRODUCTS.filter(p => p.section === page), brands = [...new Set(list.map(p => p.kind))];
     const icon = d => { const t = make("template", { innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` }); return t.content.firstChild; };
     const HEART = "M12 20S3.5 15 3.5 8.8A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20Z";
-    // أيقونات الشاشة الرئيسية: الاسم، اللون، الرسمة
-    const APPS = [["اتصال", "#23b26d", "M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4c0 2-2 3-4 3C9 20 4 15 3 7c0-2 1-4 3-4Z"], ["رسائل", "#3a7bff", "M4 5h16v11H11l-5 4v-4H4Z"], ["خرائط", "#f0a02c", "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11Zm0-9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"],
-      ["موسيقى", "#e2455d", "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"], ["الطقس", "#4aa8d8", "M7 18a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1.5A3.3 3.3 0 0 1 17 18Z"], [app, "", HEART], ["الساعة", "#2b2735", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2"], ["بريد", "#7a5cff", "M3 6h18v12H3Zm0 1 9 6 9-6"]];
-    const tile = ([name, color, d]) => { const el = div("app", make("b", {}, icon(d)), make("span", { textContent: name })); if (color) el.firstChild.style.background = color; else el.id = "launch"; return el; };
+    const draw = inner => make("template", { innerHTML: `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>` }).content.firstChild;
+    const now = new Date(), clock = now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" });
+    const date = o => now.toLocaleDateString("ar-u-nu-latn-ca-gregory", o);
+    const around = (n, f) => Array.from({ length: n }, (_, i) => f(i * 360 / n, i)).join("");
+    const hand = (deg, len, w, c) => `<path d="M12 12V${12 - len}" transform="rotate(${deg} 12 12)" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+    // الأيقونات: الاسم، الخلفية، الرسمة
+    const APPS = [
+      ["الصور", "#fff", `<g style="mix-blend-mode:multiply">${around(8, (d, i) => `<rect x="9.4" y="2.2" width="5.2" height="9" rx="2.6" transform="rotate(${d} 12 12)" fill="${["#ff9f2e", "#ffd23a", "#a8d84a", "#43c58a", "#46b4e8", "#6a7cf0", "#b56be0", "#f2607c"][i]}" opacity=".88"/>`)}</g>`],
+      ["الكاميرا", "linear-gradient(#e9e9ee,#b9bac4)", `<path fill="#26262c" d="M8.300 5.500 9.600 3.800h4.800l1.300 1.700H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.500a2 2 0 0 1 2-2Z"/><circle cx="12" cy="12" r="4.600" fill="#cfd0d8"/><circle cx="12" cy="12" r="3.700" fill="#15151b"/><circle cx="12" cy="12" r="2.100" fill="#2d4a8a"/><circle cx="10.900" cy="10.900" r=".8" fill="#dfe8ff"/><circle cx="18.300" cy="8" r=".8" fill="#ffc83a"/>`],
+      ["الخرائط", "#dff0d2", `<path fill="#8fd18a" d="M-4-4h13l-5 14-8 4Z"/><path fill="#8cc9f5" d="M14 28c0-7 4-11 14-12v12Z"/><path d="M-4 17 28 5" stroke="#fff" stroke-width="4"/><path d="M8-4l5 32" stroke="#ffd35c" stroke-width="3.200"/><path fill="#f0413a" d="M15.500 17s-5-5-5-8.800a5 5 0 0 1 10 0C20.500 12 15.500 17 15.500 17Z"/><circle cx="15.500" cy="8.200" r="1.900" fill="#fff"/>`],
+      ["الطقس", "linear-gradient(#2f7fe6,#7cc4f8)", `<circle cx="9" cy="9" r="4.600" fill="#ffd43a"/><path fill="#fff" d="M8.500 19.500a4 4 0 0 1-.3-8 5.400 5.400 0 0 1 10.200 1.300 3.400 3.400 0 0 1-.4 6.700Z"/>`],
+      [app, "", `<rect x="3.500" y="3.500" width="17" height="17" rx="5.500" fill="none" stroke="#fff" stroke-width="1.800"/><path d="M12 17s-5-2.900-5-6.400A2.700 2.700 0 0 1 12 9.200a2.700 2.700 0 0 1 5 1.400C17 14.100 12 17 12 17Z"/>`],
+      ["الساعة", "#17171c", `<circle cx="12" cy="12" r="10" fill="#fff"/>${around(12, d => `<path d="M12 3.200v1.300" transform="rotate(${d} 12 12)" stroke="#17171c" stroke-width=".8"/>`)}${hand(now.getHours() * 30 + now.getMinutes() / 2, 4.6, 1.2, "#17171c")}${hand(now.getMinutes() * 6, 7, 1, "#17171c")}${hand(200, 7.5, 0.45, "#ff7a1a")}<circle cx="12" cy="12" r=".9" fill="#ff7a1a"/>`],
+      ["ملاحظات", "linear-gradient(#ffd02e 0 27%,#fffdf6 27%)", `<path d="M1 10.500h22M1 14.500h22M1 18.500h22" stroke="#d9d4c4" stroke-width=".7"/><path d="M1 6.500h22" stroke="#c9a53a" stroke-width=".8" stroke-dasharray=".8 1.200"/>`],
+      ["الإعدادات", "linear-gradient(#a9abb5,#5d5f69)", `<circle cx="12" cy="12" r="8.300" fill="none" stroke="#e9eaf0" stroke-width="3" stroke-dasharray="2.170 2.170"/><circle cx="12" cy="12" r="6.600" fill="none" stroke="#e9eaf0" stroke-width="2"/><circle cx="12" cy="12" r="1.900" fill="#e9eaf0"/>${around(3, d => `<path d="M12 12V6" transform="rotate(${d} 12 12)" stroke="#e9eaf0" stroke-width="1.500"/>`)}`]];
+    const DOCK = [
+      ["اتصال", "linear-gradient(#6fe27a,#1fb53f)", `<path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.300.2 2.500.6 3.600.1.3 0 .7-.2 1Z"/>`],
+      ["المتصفح", "linear-gradient(#f7f8fb,#d9dde6)", `<circle cx="12" cy="12" r="10" fill="#2b8df0"/>${around(24, d => `<path d="M12 2.800v1.400" transform="rotate(${d} 12 12)" stroke="#fff" stroke-width=".5"/>`)}<path fill="#f4443c" d="m18 6-4.700 7.300-2.600-2.600Z"/><path d="m6 18 4.700-7.300 2.600 2.600Z"/>`],
+      ["رسائل", "linear-gradient(#5cb2ff,#1c62f2)", `<path d="M12 4c5 0 9 3.200 9 7.200s-4 7.200-9 7.200c-.9 0-1.800-.1-2.600-.3L5.500 20l.7-3.200C4.200 15.500 3 13.500 3 11.200 3 7.200 7 4 12 4Z"/>`],
+      ["موسيقى", "linear-gradient(#ff6b81,#ef2347)", `<path d="M9 5.800v10.100a3 2.600 0 1 0 1.800 2.400V9.300l7.200-1.500v6a3 2.600 0 1 0 1.800 2.400V3.500Z"/>`]];
+    const tile = ([name, color, art]) => { const el = div("app", make("b", {}, draw(art)), make("span", { textContent: name })); if (color) el.firstChild.style.background = color; else { el.id = "launch"; el.firstChild.append(make("em", { textContent: "1" })); } return el; };
+    // خلفية الهاتف: طيات حرير بنفس روح شاشة المجسم
+    const fold = (y, c1, c2, i) => `<linearGradient id="silk${i}" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="#14040f"/></linearGradient><path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}V900H-20Z" fill="url(#silk${i})" filter="url(#drop)"/><path d="M-20 ${y}C70 ${y - 130} 130 ${y - 60} 190 ${y + 20}S330 ${y + 110} 420 ${y - 50}" fill="none" stroke="#ffd9e6" stroke-opacity=".5" stroke-width="1.500"/>`;
+    const wallpaper = make("template", { innerHTML: `<svg class="paper" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dy="-14" stdDeviation="16" flood-color="#12030d" flood-opacity=".75"/></filter><rect width="400" height="800" fill="#2a0a1e"/>${[[165, "#f0a0b4", "#8a2f52"], [300, "#d9688c", "#6b1d45"], [440, "#ee9ab6", "#7d2a5c"], [585, "#b45a9c", "#4c1a50"], [720, "#8f63c4", "#2b1450"]].map((f, i) => fold(...f, i)).join("")}</svg>` }).content.firstChild;
+    const tabs = () => div("tabs", ...["M4 11 12 4l8 7v9h-5v-6H9v6H4Z", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4.500 4.500", "M5 4h14v16H5ZM12 8.500v7M8.500 12h7", "M4 6h16v12H4Zm6 3 5 3-5 3Z"].map(icon), make("i", { className: "me", textContent: S.name[0] }));
     const avatar = () => make("i", { className: "avatar", textContent: S.name[0] });
     const stat = (n, t) => div("stat", make("b", { textContent: n }), make("span", { textContent: t }));
     stage.append(make("div", { id: "portal", ariaHidden: "true" },
       div("device",
-        div("status", make("span", { textContent: "9:41" }), make("i")),
-        div("home", make("time", { textContent: "9:41" }), div("apps", ...APPS.map(tile))),
+        div("status", make("span", { textContent: clock }), make("template", { innerHTML: `<svg viewBox="0 0 70 14"><path d="M0 9h3v4H0ZM5 6.500h3V13H5ZM10 4h3v9h-3ZM15 1h3v12h-3Z"/><path d="M32 13l-2.600-3a4 4 0 0 1 5.200 0ZM27.600 8a6.800 6.800 0 0 1 8.800 0l1.500-1.800a9.200 9.200 0 0 0-11.800 0ZM24.800 4.600a11.200 11.200 0 0 1 14.400 0L40.700 2.900a13.500 13.500 0 0 0-17.400 0Z"/><rect x="45.600" y="1.600" width="20.800" height="10.800" rx="3.400" fill="none" stroke="#fff" stroke-opacity=".5"/><rect x="47.300" y="3.300" width="15" height="7.400" rx="2"/><path d="M68 5v4c1.300-.4 1.300-3.600 0-4Z"/></svg>` }).content.firstChild),
+        make("i", { className: "island" }),
+        div("home", wallpaper,
+          div("widgets",
+            div("widget day", make("small", { textContent: date({ weekday: "long" }) }), make("b", { textContent: now.getDate() }), make("span", { textContent: date({ month: "long" }) })),
+            div("widget photo", pics(1)[0], make("span", { textContent: S.phone.name }))),
+          div("apps", ...APPS.map(tile)),
+          div("dots", make("i"), make("i"), make("i")),
+          div("dock", ...DOCK.map(tile))),
         div("feed",
           div("top", make("strong", { textContent: app }), icon(HEART)),
           div("stories", avatar(), ...pics(4).map(img => make("i", {}, img))),
           div("who", avatar(), make("b", { id: "handle", textContent: handle, dir: "ltr" })),
           div("shot", pics(1)[0], icon(HEART)),
           div("acts", icon(HEART), icon("M4 5h16v11H11l-5 4v-4H4Z"), icon("M21 3 3 10l7 3 3 7Z")),
-          make("p", {}, make("b", { textContent: handle, dir: "ltr" }), " " + post)),
+          make("p", {}, make("b", { textContent: handle, dir: "ltr" }), " " + post), tabs()),
         div("profile",
           div("top", make("strong", { textContent: handle, dir: "ltr" })),
           div("card-top", avatar(), stat(list.length, "هاتف"), stat(brands.length, "ماركة")),
           make("b", { textContent: S.name }), make("p", { textContent: bio }),
           make("span", { id: "visit", textContent: visit }),
-          div("wall", ...pics(12)))),
+          div("wall", ...pics(12)), tabs())),
       ...arrival(S.phone.social)));
   }
   update();

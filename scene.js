@@ -364,6 +364,7 @@ function socialStory(d) {
   const grow = step(d, 1.6, 2.15), device = $(".device"), feed = $(".feed"), profile = $(".profile");
   device.style.opacity = step(d, 1.6, 1.9);
   device.style.transform = `perspective(1400px) rotateY(${((1 - grow) * -28).toFixed(2)}deg) scale(${lerp(0.35, 1, grow).toFixed(4)})`;
+  $(".home").style.setProperty("--in", step(d, 1.85, 2.3).toFixed(3));   // التطبيقات تنزل مكانها مثل فتح القفل
   const icon = $("#launch").firstElementChild, launch = step(d, 2.55, 2.85);
   const box = device.getBoundingClientRect(), ib = icon.getBoundingClientRect(), k = device.offsetWidth / box.width;
   const ix = (ib.left + ib.width / 2 - box.left) * k, iy = (ib.top + ib.height / 2 - box.top) * k;
