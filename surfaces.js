@@ -103,8 +103,8 @@ export function fanTexture(a, b) {
 }
 
 /* شاشة الكمبيوتر: مشهد متحرك (بوابة نيون بين كريستالات فوق ماء) */
-export const monitorScreen = (a, b) => shader({ a: { value: a }, b: { value: b }, t: { value: 0 }, power: { value: 1 } }, `
-  varying vec2 vUv; uniform vec3 a; uniform vec3 b; uniform float t; uniform float power; ${NOISE}
+export const monitorScreen = (a, b) => shader({ a: { value: a }, b: { value: b }, t: { value: 0 }, power: { value: 1 }, warp: { value: 0 }, run: { value: 0 } }, `
+  varying vec2 vUv; uniform vec3 a; uniform vec3 b; uniform float t; uniform float power; uniform float warp; uniform float run; ${NOISE}
   const float H = -0.17;
   vec3 world(vec2 p){
     vec2 c = vec2(0.0, 0.055); float R = 0.285;
@@ -149,12 +149,26 @@ export const monitorScreen = (a, b) => shader({ a: { value: a }, b: { value: b }
     }
     col += mix(a, b, smoothstep(-0.5, 0.5, p.x)) * 0.35 * exp(-abs(p.y - H) * 60.0);
     col *= smoothstep(0.0, 0.004, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
+    if (warp > 0.0) {                                           // نفق الضوء بعد ما الكاميرا تعبر الحلقة
+      vec2 q = p - vec2(0.0, 0.055); float r = length(q), an = atan(q.y, q.x) / 6.2832 + 0.5;
+      vec3 tube = vec3(0.0);
+      for (int i = 0; i < 3; i++) {
+        float n = 70.0 + float(i) * 47.0, id = floor(an * n), rnd = hash(vec2(id, float(i) + 2.0));
+        float across = 1.0 - abs(fract(an * n) - 0.5) * 2.0;
+        float f = fract(log(r + 1e-5) * 0.55 - run * (0.7 + rnd * 0.6) + rnd * 7.0);
+        float streak = smoothstep(0.55, 1.0, f) * smoothstep(1.0, 0.985, f) * smoothstep(0.35, 1.0, across) * step(0.45, rnd);
+        tube += mix(mix(a, b, fract(rnd * 5.0)), vec3(1.0), 0.35 * f) * streak * 1.5;
+      }
+      float ring = fract(log(r + 1e-5) * 0.9 - run * 0.8);
+      tube += mix(a, b, 0.5 + 0.5 * sin(an * 6.2832 + run)) * smoothstep(0.93, 1.0, ring) * 0.55;
+      col = mix(col, tube, warp);
+    }
     gl_FragColor = vec4(col * power, 1.0);
   }`);
 
 /* شاشة الهاتف: طيات حريرية بلون الجهاز المختار */
-export const phoneScreen = (min, size) => shader({ tint: { value: new THREE.Color() }, t: { value: 0 }, lo: { value: min }, size: { value: size } }, `
-  varying vec3 vPos; uniform vec3 tint; uniform float t; uniform vec2 lo; uniform vec2 size; ${NOISE}
+export const phoneScreen = (min, size) => shader({ tint: { value: new THREE.Color() }, t: { value: 0 }, lo: { value: min }, size: { value: size }, warp: { value: 0 }, run: { value: 0 }, power: { value: 1 } }, `
+  varying vec3 vPos; uniform vec3 tint; uniform float t; uniform vec2 lo; uniform vec2 size; uniform float warp; uniform float run; uniform float power; ${NOISE}
   void main(){
     vec2 p = (vPos.xy - lo) / size.x;
     float n = p.y * 1.75 + 0.42 * sin(p.x * 3.4 + 0.9 * sin(p.y * 2.1 + t * 0.35)) + 0.13 * sin(p.x * 7.0 - p.y * 3.0 + t * 0.5);
@@ -162,6 +176,15 @@ export const phoneScreen = (min, size) => shader({ tint: { value: new THREE.Colo
     float fold = pow(f, 3.2) * smoothstep(1.0, 1.0 - w * 1.5, f);
     vec3 col = tint * (0.12 + 1.35 * fold) + tint * 0.12 * sin(n * 3.1416);
     col += mix(tint, vec3(1.0), 0.55) * smoothstep(0.94, 0.992, f) * smoothstep(1.0, 1.0 - w * 1.5, f) * 0.85;
+    if (warp > 0.0) {                                           // الطيات تصير موجات حرير تندفع حول الكاميرا
+      vec2 q = p - 0.5 * size / size.x; float r = length(q), an = atan(q.y, q.x);
+      float m = log(r + 1e-5) * 1.15 - run + 0.22 * sin(an * 3.0 + run * 1.7) + 0.10 * sin(an * 5.0 - run * 2.3);
+      float g = fract(m), e = fwidth(log(r + 1e-5)) * 1.6 + 0.004;
+      vec3 hue = mix(tint, mix(vec3(1.0, 0.10, 0.45), vec3(0.16, 0.30, 1.0), 0.5 + 0.5 * sin(an + run * 0.8)), 0.6);
+      vec3 silk = hue * (0.05 + 1.1 * pow(g, 2.6) * smoothstep(1.0, 1.0 - e, g)) + mix(hue, vec3(1.0), 0.6) * smoothstep(0.93, 0.99, g) * smoothstep(1.0, 1.0 - e, g) * 0.9;
+      col = mix(col, silk, warp);
+    }
+    col *= power;
     col += (hash(gl_FragCoord.xy) - 0.5) * 0.004;
     gl_FragColor = vec4(max(col, 0.0), 1.0);
   }`, { side: THREE.DoubleSide });

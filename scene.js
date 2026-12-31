@@ -316,17 +316,113 @@ addEventListener("pointermove", e => {
 const dot = document.getElementById("dot"), hud = document.getElementById("hud"), sum = document.getElementById("sum"), skip = document.getElementById("skip");
 const costs = texts.map(el => Number(el.dataset.price || 0));
 const target = new THREE.Vector3(), from = new THREE.Vector3(), point = new THREE.Vector3();
-let p = null, last = 0, shown = 0, slow = 0;
+const DIVE = Number(hero.dataset.dive), LAST = SHOTS.length - 1, BILL = texts.findIndex(el => el.dataset.shot === "pcEnd");
+
+/* ---------- الدخول في الشاشة ----------
+   d يحسب من نهاية آخر لقطة، بعدد الشاشات. أول شاشتين الكاميرا تطير وتعبر الشاشة،
+   بعدها كل صفحة لها قصتها (searchStory للكمبيوتر، socialStory للهاتف)، وعند OPEN المتجر ينفتح */
+const PC = page === "pc", OPEN = DIVE - 1.47;
+const RING = PC ? new THREE.Vector3(-3, 3.2, -1.373) : new THREE.Vector3(-0.9, FLOOR + 2.27, 9.1);
+const FACE = PC ? new THREE.Vector3(0, 0.069, 0.998) : new THREE.Vector3(0, 0, 1);
+const portal = document.getElementById("portal"), found = {};
+const $ = q => found[q] ??= portal.querySelector(q);
+const step = (d, a, b) => smoothstep(d, a, b);
+const tap = (d, at) => 1 - 0.28 * step(d, at - 0.05, at) * (1 - step(d, at + 0.02, at + 0.1));
+// مكان عنصر داخل المشهد: [x, y]
+function spotOf(el, fx = 0.5, fy = 0.5) {
+  const b = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return [b.left + b.width * fx - s.left, b.top + b.height * fy - s.top];
+}
+function movePointer(x, y, scale, opacity) {
+  const el = $("#pointer");
+  el.style.opacity = opacity;
+  el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+}
+
+// متصفح يطلع من النفق، ينكتب فيه اسم المتجر، وينضغط على النتيجة
+function searchStory(d) {
+  const grow = step(d, 1.7, 2.3), win = $(".win"), typed = $("#typed"), hit = $("#hit");
+  win.style.opacity = step(d, 1.7, 2.0);
+  win.style.transform = `perspective(1200px) rotateX(${((1 - grow) * 24).toFixed(2)}deg) scale(${(0.08 ** (1 - grow)).toFixed(4)})`;
+  const name = portal.dataset.name, letters = Math.round(clamp((d - 2.35) / 0.5, 0, 1) * name.length);
+  if (typed.textContent.length !== letters) typed.textContent = name.slice(0, letters);
+  $("#hint").hidden = letters > 0;
+  $("#ideas").style.opacity = step(d, 2.45, 2.55) * (1 - step(d, 2.84, 2.9));
+  $("#ideas").firstElementChild.classList.toggle("on", d > 2.76);
+  const up = step(d, 2.88, 3.05);
+  $(".find").style.setProperty("--up", up.toFixed(3));        // الشعار يصغر ويفسح للنتيجة
+  hit.style.opacity = up;
+  hit.style.transform = `translateY(${((1 - up) * 40).toFixed(1)}px)`;
+  hit.classList.toggle("hover", d > 3.22);
+  const [x, y] = spotOf(hit.firstElementChild, 0.45, 0.6), go = step(d, 2.98, 3.26);
+  movePointer(lerp(W * 0.2, x, go), lerp(H * 0.95, y, go), tap(d, 3.32), step(d, 2.95, 3.05) * (1 - step(d, 3.5, 3.6)));
+  return [x, y];
+}
+
+// الشاشة الرئيسية، تطبيق الصور، بوست ولايك، ثم حساب المتجر
+function socialStory(d) {
+  const grow = step(d, 1.6, 2.15), device = $(".device"), feed = $(".feed"), profile = $(".profile");
+  device.style.opacity = step(d, 1.6, 1.9);
+  device.style.transform = `perspective(1400px) rotateY(${((1 - grow) * -28).toFixed(2)}deg) scale(${lerp(0.35, 1, grow).toFixed(4)})`;
+  const icon = $("#launch").firstElementChild, launch = step(d, 2.55, 2.85);
+  const box = device.getBoundingClientRect(), ib = icon.getBoundingClientRect(), k = device.offsetWidth / box.width;
+  const ix = (ib.left + ib.width / 2 - box.left) * k, iy = (ib.top + ib.height / 2 - box.top) * k;
+  icon.style.transform = `scale(${tap(d, 2.52)})`;
+  feed.style.visibility = launch > 0 ? "visible" : "hidden";
+  feed.style.clipPath = launch < 1 ? `circle(${(launch * Math.hypot(device.offsetWidth, device.offsetHeight)).toFixed(1)}px at ${ix.toFixed(1)}px ${iy.toFixed(1)}px)` : "none";
+
+  const like = step(d, 3.0, 3.12), heart = $(".shot svg");     // ضغطتين على الصورة: قلب كبير
+  heart.style.opacity = like * (1 - step(d, 3.24, 3.36));
+  heart.style.transform = `scale(${(like * (1.25 - 0.25 * step(d, 3.12, 3.2))).toFixed(3)}) rotate(${((1 - like) * -18).toFixed(1)}deg)`;
+  $(".acts svg").classList.toggle("liked", d > 3.08);
+
+  const slide = step(d, 3.62, 3.86);
+  profile.style.visibility = slide > 0 ? "visible" : "hidden";
+  profile.style.transform = `translateX(${((slide - 1) * 100).toFixed(2)}%)`;
+  feed.style.transform = `translateX(${(slide * 25).toFixed(2)}%)`;
+  $("#visit").style.transform = `scale(${tap(d, OPEN - 0.02)})`;
+
+  // الإصبع ينتقل بين نقاط الضغط
+  const at = [spotOf(icon), spotOf($(".shot")), spotOf($("#handle")), spotOf($("#visit"))];
+  const legs = [step(d, 2.88, 2.98), step(d, 3.38, 3.54), step(d, 3.88, OPEN - 0.08)];
+  let [x, y] = [lerp(at[0][0] + 60, at[0][0], step(d, 2.2, 2.46)), lerp(at[0][1] + 220, at[0][1], step(d, 2.2, 2.46))];
+  legs.forEach((t, i) => { x = lerp(x, at[i + 1][0], t); y = lerp(y, at[i + 1][1], t); });
+  movePointer(x, y, tap(d, 2.52) * tap(d, 3.0) * tap(d, 3.12) * tap(d, 3.6) * tap(d, OPEN - 0.02), step(d, 2.2, 2.3) * (1 - step(d, OPEN + 0.1, OPEN + 0.2)));
+  return at[3];
+}
+
+let inside = null;
+function drawPortal(d, raw) {
+  portal.style.visibility = d > 1.55 ? "visible" : "hidden";
+  const arrived = d >= OPEN + 0.27;
+  document.body.classList.toggle("dive", d > 0.5 && !arrived);
+  if (inside !== arrived) {
+    inside = arrived;
+    document.body.classList.toggle("inside", inside);
+    window.paintHeader();
+  }
+  if (d <= 1.55) return;
+  const [x, y] = PC ? searchStory(d) : socialStory(d);
+  const open = step(d, OPEN, OPEN + 0.45), arrive = $("#arrive");   // المتجر ينفتح من مكان الضغطة
+  arrive.style.visibility = open > 0 ? "visible" : "hidden";
+  arrive.style.clipPath = open < 1 ? `circle(${(open * Math.hypot(Math.max(x, W - x), Math.max(y, H - y))).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)` : "none";
+  // المحتوى يطلع لفوق مع التمرير الفعلي حتى يبان هو والمنتجات صفحة وحدة
+  $("#arrive > div").style.transform = `translateY(${(-Math.max(raw - (DIVE - 1), 0) * H).toFixed(1)}px) scale(${lerp(0.86, 1, step(d, OPEN + 0.07, OPEN + 0.47)).toFixed(4)})`;
+}
+
+let u = null, last = 0, shown = 0, slow = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const rect = hero.getBoundingClientRect();
   if (rect.bottom < 0) return;                       // المشهد خارج الشاشة: لا نستهلك المعالج
-  const goal = clamp(-rect.top / (rect.height - H), 0, 1) * (SHOTS.length - 1);
-  p = p === null || calm ? goal : lerp(p, goal, 1 - Math.exp(-dt * 3.4));
+  const tour = rect.height - H * (1 + DIVE), y = clamp(-rect.top, 0, rect.height - H);
+  const goal = y < tour ? y / tour * LAST : LAST + (y - tour) / H;
+  u = u === null || calm ? goal : lerp(u, goal, 1 - Math.exp(-dt * 3.4));
+  const p = Math.min(u, LAST), d = Math.max(u - LAST, 0);
 
   texts.forEach((el, i) => {
-    const d = p - i, o = clamp(1.5 - Math.abs(d) * 3.9, 0, 1);
+    const d = u - i, o = clamp(1.5 - Math.abs(d) * 3.9, 0, 1);
     el.style.opacity = o;
     el.style.visibility = o > 0.01 ? "visible" : "hidden";
     el.style.transform = calm ? "" : `translateY(${(-d * 60).toFixed(1)}px)`;
@@ -336,10 +432,12 @@ renderer.setAnimationLoop(now => {
     const due = costs.slice(0, near + 1).reduce((a, b) => a + b, 0);
     shown = calm || Math.abs(due - shown) < 1 ? due : lerp(shown, due, 1 - Math.exp(-dt * 5));
     sum.textContent = window.money(Math.round(shown));
-    hud.classList.toggle("on", due > 0 && near < SHOTS.length - 1);
+    hud.classList.toggle("on", due > 0 && near < BILL);
   }
-  skip.hidden = near === SHOTS.length - 1;
-  if (!ready) return;
+  skip.hidden = near === (BILL < 0 ? LAST : BILL) || d > 0.3;
+  if (portal) drawPortal(d, goal - LAST);
+  const covered = portal && d > (!PC && W <= 560 ? 2.2 : DIVE - 1);  // المتجر، أو شاشة الهاتف على الجوال، مغطية المشهد
+  if (!ready || covered) return;
 
   // إذا الجهاز ضعيف ننزل الدقة تدريجياً بدل ما تتقطع الحركة
   // (dt = 0.1 يعني التبويب كان بالخلفية، مو ضعف في الجهاز)
@@ -367,21 +465,32 @@ renderer.setAnimationLoop(now => {
   const fit = tall ? aspect : Math.min(aspect, 1.85);
   const dist = mix(tall ? "tallW" : "w") / 2 / (Math.tan(THREE.MathUtils.degToRad(15)) * fit) * lerp(1.35, 1, rise);
 
+  const align = step(d, 0, 1.25), fly = clamp(d / 2.1, 0, 1) ** 1.5;
+  if (d > 0) {
+    target.lerp(RING, align);
+    from.lerp(FACE, align).normalize();
+  }
   const ease = 1 - Math.exp(-dt * 3);
   mouse.sx = lerp(mouse.sx, calm ? 0 : mouse.x, ease);
   mouse.sy = lerp(mouse.sy, calm ? 0 : mouse.y, ease);
-  from.x += mouse.sx * 0.14;
-  from.y = Math.max(from.y - mouse.sy * 0.05, 0.02);
-  camera.position.copy(target).addScaledVector(from.normalize(), dist);
+  from.x += mouse.sx * 0.14 * (1 - align);
+  from.y = Math.max(from.y - mouse.sy * 0.05 * (1 - align), 0.02);
+  camera.position.copy(target).addScaledVector(from.normalize(), dist * (0.42 / dist) ** fly);
   camera.position.y = Math.max(camera.position.y, FLOOR + 0.4);
   camera.lookAt(target);
+  if (d > 0) camera.rotateZ(Math.sin(Math.PI * clamp(d / 2.1, 0, 1)) * -0.13);   // ميلان خفيف وقت الطيران
   const sa = tall ? A.tall : A.wide, sb = tall ? B.tall : B.wide;
   camera.aspect = aspect;
-  camera.setViewOffset(W, H, lerp(sa[0], sb[0], t) * W, lerp(sa[1], sb[1], t) * H, W, H);
+  camera.setViewOffset(W, H, lerp(sa[0], sb[0], t) * (1 - align) * W, lerp(sa[1], sb[1], t) * (1 - align) * H, W, H);
 
+  if (portal) {
+    screenMat.uniforms.warp.value = step(d, 1.25, 1.75);
+    screenMat.uniforms.run.value = d * 1.5 + now / 2600;
+    screenMat.uniforms.power.value = 1 - 0.55 * step(d, 2.1, 2.5);  // النفق يهدى خلف المتصفح
+  }
   if (page === "phones") {
     const open = mix("open");
-    model.rotation.y = mix("yaw") + (calm ? 0 : Math.sin(now / 1600) * 0.06);
+    model.rotation.y = lerp(mix("yaw") + (calm ? 0 : Math.sin(now / 1600) * 0.06), Math.PI * 3, align);  // عند الدخول يلف ويواجهنا بشاشته
     parts.screen.position.z = -open * 1.25 / unit;
     parts.back.position.z = open * 1.7 / unit;
     chip.visible = open > 0.02;
